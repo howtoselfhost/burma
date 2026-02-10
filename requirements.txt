@@ -16,3 +16,4 @@ playwright
 aiohttp>=3.12.0
 qrcode>=8.0
 snscrape
+feedparser
