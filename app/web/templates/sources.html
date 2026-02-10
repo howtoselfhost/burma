@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Sources - Social Media Aggregator</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <nav class="nav">
+                <a href="{{ url_for('main.index') }}" class="logo">SocialFeed</a>
+                <ul class="nav-links">
+                    <li><a href="{{ url_for('main.index') }}">Feed</a></li>
+                    <li><a href="{{ url_for('main.sources_page') }}" class="active">Sources</a></li>
+                    <li><a href="{{ url_for('main.admin_dashboard') }}">Admin</a></li>
+                    <li><a href="{{ url_for('main.rss_all') }}">RSS</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero">
+        <div class="container">
+            <h1>Manage Sources</h1>
+            <p>Add and manage social media sources to scrape content from</p>
+        </div>
+    </section>
+
+    <main class="container">
+        <!-- Add Source Form -->
+        <div class="admin-container">
+            <h2 style="margin-bottom: 2rem; color: var(--primary-purple);">Add New Source</h2>
+            <form id="addSourceForm">
+                <div class="form-group">
+                    <label for="platform">Platform</label>
+                    <select id="platform" class="form-control" required onchange="updatePlatformInstructions()">
+                        <option value="">Select a platform</option>
+                        <option value="facebook">Facebook</option>
+                        <option value="telegram">Telegram</option>
+                        <option value="twitter">Twitter</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="url">URL or Handle</label>
+                    <input type="text" id="url" class="form-control" required 
+                           placeholder="Select a platform to see examples">
+                    <small id="urlHelp" class="form-text" style="color: var(--dark-gray); margin-top: 0.5rem; display: block;">
+                        Select a platform above for specific instructions
+                    </small>
+                </div>
+                
+                <div class="form-group">
+                    <label for="name">Display Name (Optional)</label>
+                    <input type="text" id="name" class="form-control" 
+                           placeholder="Leave empty to use URL">
+                </div>
+
+                <!-- Platform Instructions -->
+                <div id="platformInstructions" class="post-card hidden" style="margin-top: 1rem; background: var(--light-gray);">
+                    <div class="post-content">
+                        <h4 class="post-title" style="color: var(--primary-purple);" id="instructionsTitle">Platform Instructions</h4>
+                        <p class="post-text" id="instructionsContent">Select a platform to see specific instructions.</p>
+                    </div>
+                </div>
+                
+                <button type="submit" class="btn" style="margin-top: 1rem;">Add Source</button>
+            </form>
+        </div>
+
+        <!-- Sources List -->
+        <div class="admin-container">
+            <h2 style="margin-bottom: 2rem; color: var(--primary-purple);">Current Sources</h2>
+            <div id="sourcesList">
+                <!-- Sources will be loaded here -->
+            </div>
+            <div id="noSources" class="text-center hidden" style="padding: 2rem;">
+                <p style="color: var(--dark-gray);">No sources configured yet. Add your first source above.</p>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // Platform instructions
+        const platformInstructions = {
+            facebook: {
+                title: "Facebook Source Instructions",
+                content: "For Facebook pages, use the full URL of the page. Examples:<br><br>" +
+                         "• https://www.facebook.com/nytimes<br>" +
+                         "• https://www.facebook.com/BBCNews<br><br>" +
+                         "<strong>Requirements:</strong><br>" +
+                         "• Facebook cookie string must be configured in Admin settings<br>" +
+                         "• Page must be public and accessible"
+            },
+            telegram: {
+                title: "Telegram Source Instructions", 
+                content: "For Telegram channels, use the channel username or invite link. Examples:<br><br>" +
+                         "• @channelname<br>" +
+                         "• https://t.me/channelname<br>" +
+                         "• -1001234567890 (channel ID)<br><br>" +
+                         "<strong>Requirements:</strong><br>" +
+                         "• Telegram API credentials must be configured in Admin settings<br>" +
+                         "• You must be a member of the channel<br>" +
+                         "• Channel must not be private/banned"
+            },
+            twitter: {
+                title: "Twitter Source Instructions",
+                content: "For Twitter profiles, use the username or profile URL. Examples:<br><br>" +
+                         "• @username<br>" + 
+                         "• https://twitter.com/username<br>" +
+                         "• https://x.com/username<br><br>" +
+                         "<strong>Requirements:</strong><br>" +
+                         "• No API credentials needed for Twitter<br>" +
+                         "• Profile must be public<br>" +
+                         "• Rate limits may apply for frequent scraping"
+            }
+        };
+
+        // Load sources when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            loadSources();
+            
+            // Setup form submission
+            document.getElementById('addSourceForm').addEventListener('submit', function(e) {
+                e.preventDefault();
+                addSource();
+            });
+        });
+
+        function updatePlatformInstructions() {
+            const platform = document.getElementById('platform').value;
+            const instructionsDiv = document.getElementById('platformInstructions');
+            const urlInput = document.getElementById('url');
+            const urlHelp = document.getElementById('urlHelp');
+            const instructionsTitle = document.getElementById('instructionsTitle');
+            const instructionsContent = document.getElementById('instructionsContent');
+
+            if (platform && platformInstructions[platform]) {
+                instructionsDiv.classList.remove('hidden');
+                instructionsTitle.textContent = platformInstructions[platform].title;
+                instructionsContent.innerHTML = platformInstructions[platform].content;
+                
+                // Update placeholder and help text based on platform
+                if (platform === 'facebook') {
+                    urlInput.placeholder = 'https://facebook.com/pagename';
+                    urlHelp.textContent = 'Enter the full Facebook page URL';
+                } else if (platform === 'telegram') {
+                    urlInput.placeholder = '@channelname or https://t.me/channelname';
+                    urlHelp.textContent = 'Enter Telegram channel username or URL';
+                } else if (platform === 'twitter') {
+                    urlInput.placeholder = '@username or https://twitter.com/username';
+                    urlHelp.textContent = 'Enter Twitter handle or profile URL';
+                }
+            } else {
+                instructionsDiv.classList.add('hidden');
+                urlInput.placeholder = 'Select a platform to see examples';
+                urlHelp.textContent = 'Select a platform above for specific instructions';
+            }
+        }
+
+        async function loadSources() {
+            try {
+                const response = await fetch('/api/sources');
+                const data = await response.json();
+                renderSources(data);
+            } catch (error) {
+                console.error('Error loading sources:', error);
+            }
+        }
+
+        function renderSources(sourcesData) {
+            const sourcesList = document.getElementById('sourcesList');
+            const noSources = document.getElementById('noSources');
+            
+            sourcesList.innerHTML = '';
+            
+            let hasSources = false;
+            
+            // Render Facebook sources
+            if (sourcesData.facebook && sourcesData.facebook.length > 0) {
+                renderSourceGroup(sourcesList, 'Facebook', sourcesData.facebook);
+                hasSources = true;
+            }
+            
+            // Render Telegram sources
+            if (sourcesData.telegram && sourcesData.telegram.length > 0) {
+                renderSourceGroup(sourcesList, 'Telegram', sourcesData.telegram);
+                hasSources = true;
+            }
+            
+            // Render Twitter sources
+            if (sourcesData.twitter && sourcesData.twitter.length > 0) {
+                renderSourceGroup(sourcesList, 'Twitter', sourcesData.twitter);
+                hasSources = true;
+            }
+            
+            if (hasSources) {
+                noSources.classList.add('hidden');
+            } else {
+                noSources.classList.remove('hidden');
+            }
+        }
+
+        function renderSourceGroup(container, platform, sources) {
+            const group = document.createElement('div');
+            group.className = 'source-group';
+            group.innerHTML = `
+                <h3 style="color: var(--primary-purple); margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--medium-gray);">
+                    ${platform} Sources
+                </h3>
+                <div class="cards-grid" style="grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));">
+                    ${sources.map(source => `
+                        <div class="post-card">
+                            <div class="post-content">
+                                <div class="platform-badge platform-${source.platform}">${source.platform}</div>
+                                <h4 class="post-title">${escapeHtml(source.name)}</h4>
+                                <p class="post-text" style="font-size: 0.9rem; color: var(--dark-gray); word-break: break-all;">${escapeHtml(source.url)}</p>
+                                <div class="post-meta">
+                                    <button onclick="deleteSource(${source.id})" class="btn" style="background: #ef4444; padding: 0.5rem 1rem; font-size: 0.875rem;">
+                                        Delete
+                                    </button>
+                                    <a href="/rss/source/${source.id}" class="btn btn-outline" style="padding: 0.5rem 1rem; font-size: 0.875rem;">
+                                        RSS Feed
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            container.appendChild(group);
+        }
+
+        async function addSource() {
+            const platform = document.getElementById('platform').value;
+            const url = document.getElementById('url').value;
+            const name = document.getElementById('name').value || url;
+
+            if (!platform) {
+                alert('Please select a platform');
+                return;
+            }
+
+            if (!url) {
+                alert('Please enter a URL or handle');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/sources', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        platform: platform,
+                        url: url,
+                        name: name
+                    })
+                });
+
+                if (response.ok) {
+                    // Clear form
+                    document.getElementById('addSourceForm').reset();
+                    document.getElementById('platformInstructions').classList.add('hidden');
+                    // Reload sources
+                    loadSources();
+                } else {
+                    const error = await response.json();
+                    alert('Error: ' + error.error);
+                }
+            } catch (error) {
+                console.error('Error adding source:', error);
+                alert('Error adding source');
+            }
+        }
+
+        async function deleteSource(sourceId) {
+            if (!confirm('Are you sure you want to delete this source?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/sources/${sourceId}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    loadSources();
+                } else {
+                    alert('Error deleting source');
+                }
+            } catch (error) {
+                console.error('Error deleting source:', error);
+                alert('Error deleting source');
+            }
+        }
+
+        function escapeHtml(unsafe) {
+            if (!unsafe) return '';
+            return unsafe
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>

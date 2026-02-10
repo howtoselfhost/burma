@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Social Media Aggregator</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <header class="header">
+        <div class="container">
+            <nav class="nav">
+                <a href="{{ url_for('main.index') }}" class="logo">SocialFeed</a>
+                <ul class="nav-links">
+                    <li><a href="{{ url_for('main.index') }}">Feed</a></li>
+                    <li><a href="{{ url_for('main.sources_page') }}">Sources</a></li>
+                    <li><a href="{{ url_for('main.admin_dashboard') }}" class="active">Admin</a></li>
+                    <li><a href="{{ url_for('main.rss_all') }}">RSS</a></li>
+                    <li><a href="{{ url_for('main.admin_logout') }}">Logout</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero">
+        <div class="container">
+            <h1>Admin Dashboard</h1>
+            <p>Configure your social media aggregator settings</p>
+        </div>
+    </section>
+
+    <main class="container">
+        <!-- General Settings Card -->
+        <div class="admin-container">
+            <div class="admin-header">
+                <h2 style="color: var(--primary-purple);">General Settings</h2>
+            </div>
+
+            <form method="POST">
+                <input type="hidden" name="form_name" value="general">
+
+                <div class="cards-grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
+                    <!-- Translation Settings -->
+                    <div class="post-card">
+                        <div class="post-content">
+                            <h3 class="post-title">Translation Settings</h3>
+                            <div class="form-group">
+                                <label for="translation_provider">Translation Provider</label>
+                                <select id="translation_provider" name="translation_provider" class="form-control">
+                                    <option value="openai" {% if app_settings.translation_provider=='openai'
+                                        %}selected{% endif %}>OpenAI</option>
+                                    <option value="noop" {% if app_settings.translation_provider=='noop' %}selected{%
+                                        endif %}>Disabled</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="target_lang">Target Language</label>
+                                <input type="text" id="target_lang" name="target_lang" class="form-control"
+                                    value="{{ app_settings.target_lang }}" placeholder="burmese">
+                                <small style="color: var(--dark-gray); margin-top: 0.25rem; display: block;">
+                                    Language to translate posts to (e.g., burmese, spanish, french)
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- OpenAI Settings -->
+                    <div class="post-card">
+                        <div class="post-content">
+                            <h3 class="post-title">OpenAI Settings</h3>
+                            <div class="form-group">
+                                <label for="openai_api_key">API Key</label>
+                                <input type="password" id="openai_api_key" name="openai_api_key" class="form-control"
+                                    value="{{ app_settings.openai_api_key }}" placeholder="sk-...">
+                                <small style="color: var(--dark-gray); margin-top: 0.25rem; display: block;">
+                                    Get your API key from <a href="https://platform.openai.com/api-keys"
+                                        target="_blank">OpenAI</a>
+                                </small>
+                            </div>
+                            <div class="form-group">
+                                <label for="openai_model">Model</label>
+                                <input type="text" id="openai_model" name="openai_model" class="form-control"
+                                    value="{{ app_settings.openai_model }}" placeholder="gpt-4o-mini">
+                                <small style="color: var(--dark-gray); margin-top: 0.25rem; display: block;">
+                                    OpenAI model to use for translation
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Scheduler Settings -->
+                    <div class="post-card">
+                        <div class="post-content">
+                            <h3 class="post-title">Scheduler Settings</h3>
+                            <div class="form-group">
+                                <label for="scheduler_minutes">Scrape Interval (minutes)</label>
+                                <input type="number" id="scheduler_minutes" name="scheduler_minutes"
+                                    class="form-control" value="{{ app_settings.scheduler_minutes }}" min="1"
+                                    max="1440">
+                                <small style="color: var(--dark-gray); margin-top: 0.25rem; display: block;">
+                                    How often to scrape sources for new posts
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Facebook Settings -->
+                    <div class="post-card">
+                        <div class="post-content">
+                            <h3 class="post-title">Facebook Settings</h3>
+                            <div class="form-group">
+                                <label for="facebook_cookie">Cookie String</label>
+                                <textarea id="facebook_cookie" name="facebook_cookie" class="form-control" rows="3"
+                                    placeholder="c_user=...; xs=...">{{ app_settings.facebook_cookie }}</textarea>
+                                <small style="color: var(--dark-gray); margin-top: 0.25rem; display: block;">
+                                    Required for Facebook scraping. Get from browser dev tools.
+                                </small>
+                            </div>
+                            <div class="form-group">
+                                <label for="facebook_email">Email (Optional)</label>
+                                <input type="email" id="facebook_email" name="facebook_email" class="form-control"
+                                    value="{{ app_settings.facebook_email }}">
+                            </div>
+                            <div class="form-group">
+                                <label for="facebook_password">Password (Optional)</label>
+                                <input type="password" id="facebook_password" name="facebook_password"
+                                    class="form-control" value="{{ app_settings.facebook_password }}">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Telegram Settings -->
+                    <div class="post-card">
+                        <div class="post-content">
+                            <h3 class="post-title">Telegram Settings</h3>
+                            <div class="form-group">
+                                <label for="telegram_api_id">API ID</label>
+                                <input type="text" id="telegram_api_id" name="telegram_api_id" class="form-control"
+                                    value="{{ app_settings.telegram_api_id }}">
+                            </div>
+                            <div class="form-group">
+                                <label for="telegram_api_hash">API Hash</label>
+                                <input type="text" id="telegram_api_hash" name="telegram_api_hash" class="form-control"
+                                    value="{{ app_settings.telegram_api_hash }}">
+                                <small style="color: var(--dark-gray); margin-top: 0.25rem; display: block;">
+                                    Get API credentials from <a href="https://my.telegram.org/apps"
+                                        target="_blank">my.telegram.org</a>
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Twitter Settings -->
+                    <div class="post-card">
+                        <div class="post-content">
+                            <h3 class="post-title">Twitter Settings</h3>
+                            <div class="form-group">
+                                <p style="color: var(--dark-gray); margin-bottom: 1rem;">
+                                    Twitter scraping uses <strong>snscrape</strong> which doesn't require API
+                                    credentials.
+                                    Simply add Twitter sources using handles or profile URLs.
+                                </p>
+                                <p style="color: var(--dark-gray);">
+                                    <strong>Examples:</strong><br>
+                                    • @username<br>
+                                    • https://twitter.com/username<br>
+                                    • https://x.com/username
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="text-align: center; margin-top: 2rem;">
+                    <button type="submit" class="btn">Save General Settings</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Telegram Scraper Settings -->
+        <div class="admin-container">
+            <div class="admin-header">
+                <h2 style="color: var(--primary-purple);">Telegram Scraper Settings</h2>
+            </div>
+
+            <form method="POST">
+                <input type="hidden" name="form_name" value="telegram">
+
+                <div class="cards-grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
+                    <div class="post-card">
+                        <div class="post-content">
+                            <h3 class="post-title">API Configuration</h3>
+                            <div class="form-group">
+                                <label for="tg_api_id">API ID</label>
+                                <input type="text" id="tg_api_id" name="tg_api_id" class="form-control"
+                                    value="{{ telegram_state.api_id }}">
+                            </div>
+                            <div class="form-group">
+                                <label for="tg_api_hash">API Hash</label>
+                                <input type="text" id="tg_api_hash" name="tg_api_hash" class="form-control"
+                                    value="{{ telegram_state.api_hash }}">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="post-card">
+                        <div class="post-content">
+                            <h3 class="post-title">Scraping Options</h3>
+                            <div class="form-group">
+                                <label style="display: flex; align-items: center; gap: 0.5rem;">
+                                    <input type="checkbox" name="tg_scrape_media" {% if telegram_state.scrape_media
+                                        %}checked{% endif %}>
+                                    Scrape Media Files
+                                </label>
+                                <small style="color: var(--dark-gray); margin-top: 0.25rem; display: block;">
+                                    Download images and media from Telegram channels
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="post-card" style="grid-column: span 2;">
+                        <div class="post-content">
+                            <h3 class="post-title">Channels to Scrape</h3>
+                            <div class="form-group">
+                                <label for="tg_channels">Channel IDs (one per line)</label>
+                                <textarea id="tg_channels" name="tg_channels" class="form-control" rows="6"
+                                    placeholder="-1001234567890&#10;-1009876543210">{{ telegram_state.channels_text }}</textarea>
+                                <small style="color: var(--dark-gray); margin-top: 0.5rem; display: block;">
+                                    Enter Telegram channel IDs, one per line. Use negative numbers for channels.<br>
+                                    You can get channel IDs from the standalone Telegram scraper tool.
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="text-align: center; margin-top: 2rem;">
+                    <button type="submit" class="btn">Save Telegram Settings</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="admin-container">
+            <div class="admin-header">
+                <h2 style="color: var(--primary-purple);">Quick Actions</h2>
+            </div>
+
+            <a href="#" onclick="triggerScrape()" class="post-card" style="text-decoration: none;">
+                <div class="post-content text-center">
+                    <div style="font-size: 2rem; margin-bottom: 1rem;">🔄</div>
+                    <h3 class="post-title">Scrape Now</h3>
+                    <p class="post-text">Manually trigger immediate scraping</p>
+                </div>
+            </a>
+
+
+            <div class="cards-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
+                <a href="{{ url_for('main.sources_page') }}" class="post-card" style="text-decoration: none;">
+                    <div class="post-content text-center">
+                        <div style="font-size: 2rem; margin-bottom: 1rem;">📝</div>
+                        <h3 class="post-title">Manage Sources</h3>
+                        <p class="post-text">Add or remove social media sources</p>
+                    </div>
+                </a>
+
+                <a href="{{ url_for('main.rss_all') }}" class="post-card" style="text-decoration: none;">
+                    <div class="post-content text-center">
+                        <div style="font-size: 2rem; margin-bottom: 1rem;">📡</div>
+                        <h3 class="post-title">RSS Feeds</h3>
+                        <p class="post-text">View all available RSS feeds</p>
+                    </div>
+                </a>
+
+                <a href="{{ url_for('main.index') }}" class="post-card" style="text-decoration: none;">
+                    <div class="post-content text-center">
+                        <div style="font-size: 2rem; margin-bottom: 1rem;">👀</div>
+                        <h3 class="post-title">View Feed</h3>
+                        <p class="post-text">Check the current posts feed</p>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </main>
+</body>
+
+</html>
+
+
+<script>
+    async function triggerScrape() {
+        try {
+            const response = await fetch('/api/scrape/now', {
+                method: 'POST'
+            });
+            const result = await response.json();
+            if (result.success) {
+                alert('Scraping started successfully!');
+            } else {
+                alert('Error: ' + result.error);
+            }
+        } catch (error) {
+            alert('Error triggering scrape: ' + error.message);
+        }
+    }
+</script>

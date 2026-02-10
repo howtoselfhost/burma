@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>{% block title %}Social2RSS{% endblock %}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Load our custom styles and Font Awesome for icons -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha512-wxH1XLM2kNhZ4ZLg1rF5foGU8K1IFQwA74tO/KjLeuTDl64tH2jdVlVXcBHJ1OJho28nhIzBkDyxzVCy15eyOw==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+</head>
+<body>
+    <header class="site-header">
+        <div class="container">
+            <div class="header-content">
+                <h1 class="site-title"><a href="{{ url_for('main.index') }}">Social2RSS</a></h1>
+                <nav class="site-nav">
+                    <a href="{{ url_for('main.index') }}">Feed</a>
+                    <a href="{{ url_for('main.sources_page') }}">Sources</a>
+                    <a href="{{ url_for('main.admin_dashboard') }}">Admin</a>
+                </nav>
+            </div>
+        </div>
+    </header>
+    <main class="site-main">
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

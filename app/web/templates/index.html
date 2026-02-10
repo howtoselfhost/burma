@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Social Media Aggregator</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Extra minimal CSS for the side-by-side language layout, keeps the rest of your styling intact */
+
+        .post-lang-wrapper {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            column-gap: 1.5rem;
+            align-items: flex-start;
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid rgba(0, 0, 0, 0.06);
+        }
+
+        .post-lang-column {
+            min-width: 0;
+        }
+
+        .post-lang-divider {
+            width: 1px;
+            background: rgba(0, 0, 0, 0.08);
+        }
+
+        .post-lang-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--dark-gray, #666);
+            margin-bottom: 0.35rem;
+        }
+
+        .post-lang-title {
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin: 0 0 0.25rem;
+        }
+
+        .post-lang-text {
+            font-size: 0.85rem;
+            line-height: 1.6;
+            margin: 0;
+            white-space: pre-wrap;
+        }
+
+        .post-lang-empty {
+            font-size: 0.8rem;
+            color: var(--dark-gray, #777);
+            font-style: italic;
+            margin: 0;
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <nav class="nav">
+                <a href="{{ url_for('main.index') }}" class="logo">SocialFeed</a>
+                <ul class="nav-links">
+                    <li><a href="{{ url_for('main.index') }}" class="active">Feed</a></li>
+                    <li><a href="{{ url_for('main.sources_page') }}">Sources</a></li>
+                    <li><a href="{{ url_for('main.admin_dashboard') }}">Admin</a></li>
+                    <li><a href="{{ url_for('main.rss_all') }}">RSS</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero">
+        <div class="container">
+            <h1>Social Media Aggregator</h1>
+            <p>Stay updated with posts from Facebook, Telegram, and Twitter in one beautiful feed</p>
+        </div>
+    </section>
+
+    <main class="container">
+        <!-- Posts Grid -->
+        <div id="postsGrid" class="cards-grid">
+            <!-- Posts will be loaded here by JavaScript -->
+        </div>
+
+        <!-- Loading Indicator -->
+        <div id="loading" class="loading">
+            <div class="spinner"></div>
+        </div>
+
+        <!-- Pagination -->
+        <div id="pagination" class="pagination hidden">
+            <!-- Pagination buttons will be loaded here -->
+        </div>
+
+        <!-- No Posts Message -->
+        <div id="noPosts" class="text-center hidden" style="padding: 4rem;">
+            <h3 style="color: var(--dark-gray); margin-bottom: 1rem;">No posts yet</h3>
+            <p style="color: var(--dark-gray);">Posts will appear here once scraping begins. Check the Admin panel to configure sources.</p>
+        </div>
+    </main>
+
+    <script>
+        let currentPage = 1;
+        let postsPerPage = 20;
+
+        // Load posts when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            loadPosts(currentPage);
+        });
+
+        async function loadPosts(page) {
+            const loading = document.getElementById('loading');
+            const postsGrid = document.getElementById('postsGrid');
+            const pagination = document.getElementById('pagination');
+            const noPosts = document.getElementById('noPosts');
+
+            loading.classList.remove('hidden');
+            postsGrid.innerHTML = '';
+            pagination.classList.add('hidden');
+            noPosts.classList.add('hidden');
+
+            try {
+                const response = await fetch(`/api/posts?page=${page}&per_page=${postsPerPage}`);
+                const data = await response.json();
+
+                loading.classList.add('hidden');
+
+                if (data.posts && data.posts.length > 0) {
+                    renderPosts(data.posts);
+                    renderPagination(data.page, data.pages, data.total);
+                    noPosts.classList.add('hidden');
+                } else {
+                    noPosts.classList.remove('hidden');
+                }
+            } catch (error) {
+                console.error('Error loading posts:', error);
+                loading.classList.add('hidden');
+                noPosts.classList.remove('hidden');
+            }
+        }
+
+        function renderPosts(posts) {
+            const postsGrid = document.getElementById('postsGrid');
+            
+            posts.forEach(post => {
+                const postCard = createPostCard(post);
+                postsGrid.appendChild(postCard);
+            });
+        }
+
+        // Detect Burmese characters
+        function containsBurmese(text) {
+            if (!text) return false;
+            return /[\u1000-\u109F\uAA60-\uAA7F]/.test(text);
+        }
+
+        // Decide which side is EN and which is Burmese based on content
+        function splitEnglishBurmese(post) {
+            const originalTitle = post.title || '';
+            const originalText = post.text || '';
+            const translatedTitle = post.translated_title || '';
+            const translatedText = post.translated_text || '';
+
+            const originalCombined = (originalTitle + ' ' + originalText).trim();
+            const translatedCombined = (translatedTitle + ' ' + translatedText).trim();
+
+            const originalIsBurmese = containsBurmese(originalCombined);
+            const translatedIsBurmese = containsBurmese(translatedCombined);
+
+            let englishTitle = '';
+            let englishText = '';
+            let burmeseTitle = '';
+            let burmeseText = '';
+
+            if (originalIsBurmese && !translatedIsBurmese) {
+                // Original Burmese, translated English
+                burmeseTitle = originalTitle;
+                burmeseText = originalText;
+                englishTitle = translatedTitle || originalTitle;
+                englishText = translatedText || originalText;
+            } else if (!originalIsBurmese && translatedIsBurmese) {
+                // Original English, translated Burmese
+                englishTitle = originalTitle;
+                englishText = originalText;
+                burmeseTitle = translatedTitle || originalTitle;
+                burmeseText = translatedText || originalText;
+            } else if (!originalIsBurmese && !translatedIsBurmese) {
+                // Neither clearly Burmese — treat original as English,
+                // and only use translated side if it actually contains Burmese
+                englishTitle = originalTitle || translatedTitle;
+                englishText = originalText || translatedText;
+
+                if (containsBurmese(translatedCombined)) {
+                    burmeseTitle = translatedTitle;
+                    burmeseText = translatedText;
+                }
+            } else {
+                // Both look Burmese — show Burmese on the right only,
+                // English column will just show a "not available" message
+                burmeseTitle = originalTitle || translatedTitle;
+                burmeseText = originalText || translatedText;
+            }
+
+            return {
+                englishTitle: englishTitle.trim(),
+                englishText: englishText.trim(),
+                burmeseTitle: burmeseTitle.trim(),
+                burmeseText: burmeseText.trim()
+            };
+        }
+
+        function createPostCard(post) {
+            const card = document.createElement('div');
+            card.className = 'post-card';
+            card.dataset.postId = post.id;
+
+            // Platform badge class
+            const platformClass = `platform-badge platform-${post.platform}`;
+
+            // Split languages
+            const split = splitEnglishBurmese(post);
+
+            // Image or placeholder
+            const imageHtml = post.image_url ? 
+                `<img src="${post.image_url}" alt="${escapeHtml(post.title)}"
+                      class="post-image"
+                      style="width: 100%; height: auto; object-fit: contain; max-height: none;"
+                      onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">` :
+                '';
+
+            const imagePlaceholder = post.image_url ? 
+                `<div class="post-image-placeholder" style="display: none;">
+                    <span>📱</span>
+                </div>` :
+                `<div class="post-image-placeholder">
+                    <span>📱</span>
+                </div>`;
+
+            card.innerHTML = `
+                ${imageHtml}
+                ${imagePlaceholder}
+                <div class="post-content">
+                    <div class="${platformClass}">${post.platform}</div>
+
+                    <div class="post-lang-wrapper">
+                        <div class="post-lang-column post-lang-en">
+                            <div class="post-lang-label">English</div>
+                            ${
+                                split.englishTitle
+                                    ? `<h3 class="post-lang-title">${escapeHtml(split.englishTitle)}</h3>`
+                                    : ''
+                            }
+                            ${
+                                split.englishText
+                                    ? `<p class="post-lang-text">${escapeHtml(split.englishText)}</p>`
+                                    : `<p class="post-lang-empty">English text not available.</p>`
+                            }
+                        </div>
+
+                        <div class="post-lang-divider"></div>
+
+                        <div class="post-lang-column post-lang-my">
+                            <div class="post-lang-label">Burmese</div>
+                            ${
+                                split.burmeseTitle
+                                    ? `<h3 class="post-lang-title">${escapeHtml(split.burmeseTitle)}</h3>`
+                                    : ''
+                            }
+                            ${
+                                split.burmeseText
+                                    ? `<p class="post-lang-text">${escapeHtml(split.burmeseText)}</p>`
+                                    : `<p class="post-lang-empty">Burmese text not available.</p>`
+                            }
+                        </div>
+                    </div>
+
+                    <div class="post-meta">
+                        <span class="source-name">${escapeHtml(post.source_name)}</span>
+                        <span class="post-date">${formatDate(post.published_at)}</span>
+                    </div>
+                </div>
+            `;
+
+            return card;
+        }
+
+        function renderPagination(current, totalPages, totalPosts) {
+            const pagination = document.getElementById('pagination');
+            pagination.innerHTML = '';
+            
+            if (totalPages <= 1) return;
+            
+            pagination.classList.remove('hidden');
+
+            // Previous button
+            if (current > 1) {
+                const prevBtn = document.createElement('button');
+                prevBtn.textContent = '← Previous';
+                prevBtn.onclick = () => {
+                    currentPage = current - 1;
+                    loadPosts(currentPage);
+                };
+                pagination.appendChild(prevBtn);
+            }
+
+            // Page numbers
+            for (let i = 1; i <= totalPages; i++) {
+                const pageBtn = document.createElement('button');
+                pageBtn.textContent = i;
+                pageBtn.className = i === current ? 'active' : '';
+                pageBtn.onclick = () => {
+                    currentPage = i;
+                    loadPosts(currentPage);
+                };
+                pagination.appendChild(pageBtn);
+            }
+
+            // Next button
+            if (current < totalPages) {
+                const nextBtn = document.createElement('button');
+                nextBtn.textContent = 'Next →';
+                nextBtn.onclick = () => {
+                    currentPage = current + 1;
+                    loadPosts(currentPage);
+                };
+                pagination.appendChild(nextBtn);
+            }
+        }
+
+        function formatDate(dateString) {
+            if (!dateString) return '';
+            const date = new Date(dateString);
+            if (isNaN(date.getTime())) return '';
+            return date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        }
+
+        function escapeHtml(unsafe) {
+            if (!unsafe) return '';
+            return unsafe
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>
