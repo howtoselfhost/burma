@@ -28,7 +28,7 @@ cp .env.example .env
 ```bash
 python run.py
 ```
-The scheduler runs every `SCHEDULER_MINUTES`. UI at http://127.0.0.1:5000
+The scheduler runs every `SCHEDULER_MINUTES`. UI at http://127.0.0.1:7777
 
 ### Notes
 - Facebook scraping relies on providing a valid **FACEBOOK_COOKIE_STRING** (one line cookie string)
